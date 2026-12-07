@@ -46,7 +46,7 @@ The install script downloads the newest release, verifies its checksum, and puts
 curl -fsSL https://pocketcmd.com/install.sh | sh
 ```
 
-Run the same command again to update: it replaces `pcmd` where it is installed, restarts the running service, and puts the previous version back if the new one fails its health check.
+To update, run `pcmd update` (or the same command again): it replaces `pcmd` where it is installed, restarts the running service, and puts the previous version back if the new one fails its health check.
 
 Pre-built binaries are also on the **[releases page](https://github.com/pocketcmd/pocketcmd-server/releases/latest)**:
 

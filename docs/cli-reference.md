@@ -49,7 +49,7 @@ On later runs `pcmd` follows the saved `service_mode`: in `background` mode it i
 | `1` | Error (printed on stderr as `Error: ...`). |
 | `2` | `pcmd status`: the service is installed but not running. |
 | `3` | `pcmd status`: no service is installed. |
-| `4` | `pcmd start`, `pcmd restart` or `pcmd rotate-server-cert`: the service started but failed its health check within 10 seconds. |
+| `4` | `pcmd start`, `pcmd restart` or `pcmd rotate-server-cert`: the service started but failed its health check within 10 seconds. `pcmd update`: the new version failed it and the previous one was put back. |
 | `130` | Interrupted with Ctrl+C while waiting (first run, `sync`, `logs -f`, `audit -f`). |
 
 ---
@@ -151,6 +151,22 @@ Stop and start the background service. The service definition is rewritten (unin
 ```
 pcmd restart
 pcmd restart --port 9000
+```
+
+### `pcmd update [version]`
+
+Update `pcmd` to the newest release, or to `version` (for example `v1.0.1`, an older one included). The newest release is the highest stable version number on GitHub Releases, not the newest upload, so a hotfix for an older line never replaces a newer release.
+
+The archive for this OS and architecture is checked against the release's `checksums.txt`, and the checksums against their cosign signature when `cosign` is installed. The downloaded binary must then report the expected version before anything changes. It replaces this binary in place (through `sudo install` when the directory is not writable), and a running service is restarted on it. When the new version fails its health check, the previous binary is put back and restarted and the command exits `4`. A stopped service stays stopped. A Homebrew install is refused with the `brew upgrade --cask pocketcmd && pcmd restart` command that updates it.
+
+| Flag | Type | Default | Description |
+|------|------|---------|-------------|
+| `--check` | bool | `false` | Only report whether a newer release exists. |
+
+```
+pcmd update
+pcmd update --check
+pcmd update v1.0.1
 ```
 
 ### `pcmd logs`

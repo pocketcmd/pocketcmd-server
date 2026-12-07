@@ -154,6 +154,8 @@ moved or --port changed); otherwise the registered unit is kept as it is.`,
 		RunE: runRestart,
 	})
 
+	rootCmd.AddCommand(newUpdateCmd())
+
 	logsCmd := &cobra.Command{
 		Use:   "logs",
 		Short: "Show the server's structured log",
