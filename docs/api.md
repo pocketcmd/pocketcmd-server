@@ -58,9 +58,8 @@ means the client does.
 version: every `v1.x.y` release speaks `1.0`. A wire change that breaks either
 side bumps both to the next major. Within a major, changes are additive in
 both directions: clients ignore fields they do not know, and a client that
-relies on something a later minor added checks the server's `version` from
+relies on something a later release added checks the server's `version` from
 `GET /api/capabilities` first.
-for the release order this relies on.
 
 ### Authentication tiers
 
@@ -295,7 +294,9 @@ Supported `type` values: `task`, `ssh_key`, `task_group`, `task_tag`,
 `sftp_bookmark`, `workspace`, `snippet`, `snippet_folder`, `command_template`,
 `layout_config`, `port_forward_rule`, `alert_config`, `settings`,
 `monitoring_config`, `dashboard`, `secret_item`, `vault_wrap`, `vault_meta`,
-`device_vault_key`, `enroll_request`, `device_revocation`, `files_enrollment`.
+`device_vault_key`, `enroll_request`, `device_revocation`, `files_enrollment`,
+`ai_config` (since 1.0.2; an older server rejects it as `invalid_id_or_type`,
+so clients check `version` before pushing it).
 
 Record object:
 
