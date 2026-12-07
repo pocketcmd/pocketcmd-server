@@ -223,7 +223,7 @@ if [ "$SERVICE" = running ]; then
        put "${TMP}/${BINARY}.previous"
        "${DEST}/${BINARY}" restart \
          && err "update to ${VERSION} failed; the previous version is running again (see: ${BINARY} logs)"
-       err "update to ${VERSION} failed and the previous version did not come back up either; see https://github.com/${REPO}/blob/main/docs/deployment.md#rolling-back-an-update" ;;
+       err "update to ${VERSION} failed and the previous version did not come back up either; see: ${BINARY} logs and ${BINARY} status" ;;
     *) err "${BINARY} ${VERSION} is installed but the service could not be restarted; run: ${BINARY} restart" ;;
   esac
 fi
