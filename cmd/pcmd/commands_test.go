@@ -3,11 +3,13 @@ package main
 import (
 	"encoding/json"
 	"io"
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/pocketcmd/pocketcmd-server/internal/config"
 	"github.com/pocketcmd/pocketcmd-server/internal/pki"
 	"github.com/pocketcmd/pocketcmd-server/internal/testutil"
 )
@@ -178,5 +180,55 @@ func TestListDevices_AllIncludesRemovedWithRemovedTime(t *testing.T) {
 	}
 	if !strings.Contains(buf.String(), "No active devices.") {
 		t.Fatalf("out = %q", buf.String())
+	}
+}
+
+// 192.0.2.0/24 is TEST-NET-1, never assigned to a real interface.
+const staleBindHost = "192.0.2.1"
+
+func saveStaleBindHost(t *testing.T) {
+	t.Helper()
+	testutil.TempHome(t)
+	if l, err := net.Listen("tcp", net.JoinHostPort(staleBindHost, "0")); err == nil {
+		l.Close()
+		t.Skip(staleBindHost + " is bound on this machine")
+	}
+	if err := os.MkdirAll(config.PocketCmdDir(), 0700); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.DefaultFeatureConfig()
+	cfg.Host = staleBindHost
+	if err := config.SaveFeatureConfig(config.ConfigFilePath(), cfg); err != nil {
+		t.Fatal(err)
+	}
+	// runSync swaps in a throwaway state dir and never restores it.
+	t.Cleanup(func() { config.SetPocketCmdDir("") })
+}
+
+func TestSyncFallsBackFromStaleSavedHost(t *testing.T) {
+	saveStaleBindHost(t)
+	fallback := defaultBindHost()
+
+	stdout, stderr, err := runCLI(t, "sync", "--timeout", "10ms")
+	if err == nil || !strings.Contains(err.Error(), "timeout waiting") {
+		t.Fatalf("expected the fallback server to start and time out, got %v", err)
+	}
+	if !strings.Contains(stderr.String(), "saved bind address "+staleBindHost+" is not on this machine; using "+fallback) {
+		t.Fatalf("missing fallback warning: %q", stderr.String())
+	}
+	if !strings.Contains(stdout.String(), "listening on https://"+queryHost(fallback)+":") {
+		t.Fatalf("server not advertised on the fallback address: %q", stdout.String())
+	}
+}
+
+func TestSyncExplicitStaleHostStillFails(t *testing.T) {
+	saveStaleBindHost(t)
+
+	_, stderr, err := runCLI(t, "sync", "--host", staleBindHost, "--timeout", "10ms")
+	if err == nil || !strings.Contains(err.Error(), staleBindHost+" is not an address of this machine") {
+		t.Fatalf("expected the explicit --host to fail, got %v", err)
+	}
+	if strings.Contains(stderr.String(), "Warning") {
+		t.Fatalf("explicit --host must not fall back: %q", stderr.String())
 	}
 }

@@ -363,6 +363,22 @@ func runSync(cmd *cobra.Command, args []string) error {
 	debugLog, _ := flags.GetString("debug-log")
 	timeout, _ := flags.GetDuration("timeout")
 
+	// A random port keeps the one-shot server off the standing server's port. The probe runs before the state dir swap so a bind error names the real config file.
+	effectivePort, err := pickFreePort(host)
+	// Unlike the unattended service, the sync is watched, so a stale saved address falls back instead of failing. An explicit --host still fails.
+	if errors.Is(err, syscall.EADDRNOTAVAIL) && !flags.Changed("host") {
+		fallback := defaultBindHost()
+		fmt.Fprintf(cmd.ErrOrStderr(), "Warning: the saved bind address %s is not on this machine; using %s for this sync (pass --host to pick another).\n", host, fallback)
+		host = fallback
+		effectivePort, err = pickFreePort(host)
+	}
+	if err != nil {
+		return listenError(err, host, 0)
+	}
+	if flags.Changed("port") {
+		effectivePort, _ = flags.GetInt("port")
+	}
+
 	// The export is audited into the real audit log even though the state dir below is throwaway.
 	auditLogOverride = filepath.Join(config.PocketCmdDir(), "audit.log")
 	defer func() { auditLogOverride = "" }()
@@ -374,17 +390,6 @@ func runSync(cmd *cobra.Command, args []string) error {
 	}
 	defer os.RemoveAll(tmpDir)
 	config.SetPocketCmdDir(tmpDir)
-
-	// A random port keeps the one-shot server off the standing server's port.
-	effectivePort := 0
-	if flags.Changed("port") {
-		effectivePort, _ = flags.GetInt("port")
-	} else {
-		effectivePort, err = pickFreePort(host)
-		if err != nil {
-			return fmt.Errorf("pick free port: %w", err)
-		}
-	}
 
 	lanIP := resolveAdvertiseIP(advertiseIP, host)
 

@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -535,7 +536,7 @@ func startFullServer(port int, host, debugLog, advertiseIP string, withServices 
 	// Bind synchronously so a bind failure exits non-zero instead of leaving a listener-less process KeepAlive would consider healthy.
 	if err := srv.Listen(); err != nil {
 		cancelCtx()
-		return nil, listenError(err, port)
+		return nil, listenError(err, host, port)
 	}
 	go func() {
 		// Anything but ErrServerClosed means the listener died; exit so the service manager restarts us.
@@ -569,9 +570,14 @@ func startFullServer(port int, host, debugLog, advertiseIP string, withServices 
 	}, nil
 }
 
-func listenError(err error, port int) error {
+func listenError(err error, host string, port int) error {
 	if errors.Is(err, syscall.EADDRINUSE) {
 		return fmt.Errorf("port %d is already in use. Is the PocketCmd service already running (`pcmd status`)? Use --port to pick another", port)
+	}
+	// A bind address saved by the wizard goes stale when DHCP hands the machine a new lease.
+	if errors.Is(err, syscall.EADDRNOTAVAIL) {
+		return fmt.Errorf("%s is not an address of this machine (current: %s). Pass --host, or change \"host\" in %s (0.0.0.0 listens on every interface)",
+			host, strings.Join(getAllLANIPs(), ", "), config.ConfigFilePath())
 	}
 	return fmt.Errorf("listen: %w", err)
 }

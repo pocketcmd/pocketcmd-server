@@ -5,6 +5,8 @@ import (
 	"net"
 	"strings"
 	"testing"
+
+	"github.com/pocketcmd/pocketcmd-server/internal/config"
 )
 
 func TestURLBuilders_BracketIPv6(t *testing.T) {
@@ -101,13 +103,25 @@ func TestListenError_PortInUse(t *testing.T) {
 	if bindErr == nil {
 		t.Fatal("expected the second bind to fail")
 	}
-	got := listenError(bindErr, port)
+	got := listenError(bindErr, "127.0.0.1", port)
 	if !strings.Contains(got.Error(), "already in use") || !strings.Contains(got.Error(), "pcmd status") || !strings.Contains(got.Error(), "--port") {
 		t.Fatalf("unexpected message: %v", got)
 	}
-	other := listenError(errors.New("permission denied"), 80)
+	other := listenError(errors.New("permission denied"), "127.0.0.1", 80)
 	if !strings.Contains(other.Error(), "listen: permission denied") {
 		t.Fatalf("other errors are wrapped as is: %v", other)
+	}
+}
+
+func TestListenError_AddressNotOnMachine(t *testing.T) {
+	// 192.0.2.0/24 is TEST-NET-1, never assigned to a real interface.
+	_, bindErr := net.Listen("tcp", "192.0.2.1:0")
+	if bindErr == nil {
+		t.Skip("192.0.2.1 is bound on this machine")
+	}
+	got := listenError(bindErr, "192.0.2.1", 0).Error()
+	if !strings.Contains(got, "192.0.2.1 is not an address of this machine") || !strings.Contains(got, "--host") || !strings.Contains(got, config.ConfigFilePath()) {
+		t.Fatalf("unexpected message: %v", got)
 	}
 }
 
